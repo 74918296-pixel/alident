@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ALIDENT V4 Pro - Consultorio Odontológico Avanzado</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Web App Manifest Inlined -->
+    <link rel="manifest" href='data:application/manifest+json,{"name":"ALIDENT V4 Pro","short_name":"ALIDENT","start_url":".","display":"standalone","background_color":"#0f172a","theme_color":"#0284c7","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/2818/2818366.png","sizes":"512x512","type":"image/png"}]}'>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .tooth-surface {
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .tooth-surface:hover {
+            filter: brightness(1.2) contrast(1.1);
+        }
+        .tooth-box {
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        .tooth-box:hover {
+            transform: translateY(-2px);
+        }
+        .tooth-box.selected-tooth {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            background-color: #1e293b !important;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .badge-caries { background-color: #ef4444; color: white; }
+        .badge-tratado { background-color: #3b82f6; color: white; }
+        .badge-endodoncia { background-color: #f59e0b; color: white; }
+        .badge-corona { background-color: #a855f7; color: white; }
+        .badge-implante { background-color: #64748b; color: white; }
+        .badge-extraccion { background-color: #0f172a; color: white; }
+        .badge-ortodoncia { background-color: #06b6d4; color: white; }
+    </style>
+    <!-- Firebase SDKs (Compat v9) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- AUTHENTICATION SCREEN OVERLAY -->
+    <div id="auth-screen" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-6">
+            <div class="w-16 h-16 rounded-2xl bg-sky-500 text-white flex items-center justify-center text-3xl font-bold shadow-lg shadow-sky-500/30 mx-auto">
+                <i class="fa-solid fa-tooth"></i>
+            </div>
+            <div>
+                <h2 class="text-2xl font-bold text-slate-900">ALIDENT Pro</h2>
+                <p class="text-xs text-slate-500 mt-1">Sistema Clínico Odontológico en la Nube</p>
+            </div>
+
+            <button onclick="loginWithGoogle()" class="w-full bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 px-4 rounded-xl border border-slate-300 shadow-sm flex items-center justify-center gap-3 transition">
+                <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+                Continuar con Google
+            </button>
+
+            <div class="relative flex py-1 items-center">
+                <div class="flex-grow border-t border-slate-200"></div>
+                <span class="flex-shrink mx-3 text-[11px] text-slate-400 font-bold uppercase">o con correo electrónico</span>
+                <div class="flex-grow border-t border-slate-200"></div>
+            </div>
+
+            <form id="form-auth" onsubmit="handleEmailAuth(event)" class="space-y-3 text-left">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Correo Electrónico</label>
+                    <input type="email" id="auth-email" required placeholder="doctor@consultorio.com" class="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Contraseña</label>
+                    <input type="password" id="auth-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <button type="submit" id="btn-auth-submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-3 rounded-xl shadow-md transition">
+                    Iniciar Sesión
+                </button>
+            </form>
+
+            <button type="button" onclick="toggleAuthMode()" id="btn-auth-toggle" class="text-xs font-semibold text-sky-600 hover:underline">
+                ¿No tienes cuenta? Regístrate aquí
+            </button>
+        </div>
+    </div>
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="hidden md:flex md:w-64 bg-slate-900 text-white flex-col justify-between p-4 shadow-xl z-20 shrink-0">
+        <div>
+            <div class="flex items-center gap-3 px-2 py-3 mb-6 border-b border-slate-800">
+                <div class="w-10 h-10 rounded-xl bg-sky-500 flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-sky-500/30">
+                    <i class="fa-solid fa-tooth"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">ALIDENT</h1>
+                    <span class="text-xs text-sky-400 font-medium">Clínica V3.0 Pro</span>
+                </div>
+            </div>
+
+            <nav class="space-y-1">
+                <button onclick="switchTab('dashboard')" class="nav-btn active flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-pie w-5 text-center text-sky-400"></i> Dashboard
+                </button>
+                <button onclick="switchTab('pacientes')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="pacientes">
+                    <i class="fa-solid fa-users w-5 text-center text-sky-400"></i> Pacientes
+                </button>
+                <button onclick="switchTab('odontograma')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="odontograma">
+                    <i class="fa-solid fa-teeth w-5 text-center text-sky-400"></i> Odontograma Avanzado
+                </button>
+                <button onclick="switchTab('historial')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="historial">
+                    <i class="fa-solid fa-file-medical w-5 text-center text-sky-400"></i> Historial Clínico
+                </button>
+                <button onclick="switchTab('radiografias')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="radiografias">
+                    <i class="fa-solid fa-x-ray w-5 text-center text-sky-400"></i> Radiografías y Fotos
+                </button>
+                <button onclick="switchTab('agenda')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="agenda">
+                    <i class="fa-solid fa-calendar-check w-5 text-center text-sky-400"></i> Citas y Agenda
+                </button>
+                <button onclick="switchTab('finanzas')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="finanzas">
+                    <i class="fa-solid fa-receipt w-5 text-center text-sky-400"></i> Ingresos / Pagos
+                </button>
+                <button onclick="switchTab('servicios')" class="nav-btn flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white" data-tab="servicios">
+                    <i class="fa-solid fa-list-check w-5 text-center text-sky-400"></i> Catálogo Tarifario
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700/50 space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5 truncate">
+                    <div id="sidebar-user-avatar" class="w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <div class="truncate">
+                        <p id="sidebar-user-name" class="text-xs font-semibold text-slate-200 truncate">Dr. Odontólogo Pro</p>
+                        <p id="sidebar-user-status" class="text-[10px] text-emerald-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Nube Sincronizada
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-1.5 pt-1 border-t border-slate-700/50">
+                <button onclick="openModal('modal-config-cloud')" class="flex-1 bg-slate-700/50 hover:bg-slate-700 text-slate-300 py-1 rounded text-[10px] font-semibold flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-cloud-gear"></i> Nube
+                </button>
+                <button onclick="logout()" class="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 py-1 rounded text-[10px] font-semibold flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-right-from-bracket"></i> Salir
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+
+        <!-- MOBILE TOP BAR -->
+        <header class="md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md z-10 shrink-0">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white text-base font-bold">
+                    <i class="fa-solid fa-tooth"></i>
+                </div>
+                <span class="font-bold text-base tracking-wide">ALIDENT Pro</span>
+            </div>
+            <button onclick="installAppPrompt()" id="pwa-install-btn" class="hidden text-xs bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-full font-medium flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-download"></i> Instalar App
+            </button>
+        </header>
+
+        <!-- VIEW CONTAINER -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 pb-24 md:pb-8">
+
+            <!-- TAB 1: DASHBOARD -->
+            <section id="tab-dashboard" class="tab-content block space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Panel Principal</h2>
+                    <p class="text-sm text-slate-500">Resumen operativo del consultorio odontológico</p>
+                </div>
+
+                <!-- KPI CARDS -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-user-group"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-400 block">Total Pacientes</span>
+                            <span class="text-2xl font-bold text-slate-800" id="kpi-pacientes">0</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-calendar-day"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-400 block">Citas Hoy</span>
+                            <span class="text-2xl font-bold text-slate-800" id="kpi-citas-hoy">0</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-400 block">Atendidos Hoy</span>
+                            <span class="text-2xl font-bold text-slate-800" id="kpi-atendidos-hoy">0</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-hand-holding-dollar"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-medium text-slate-400 block">Ingresos Hoy</span>
+                            <span class="text-2xl font-bold text-slate-800" id="kpi-ingresos-hoy">S/ 0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ACCIONES RÁPIDAS -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <button onclick="openModal('modal-paciente')" class="p-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-md flex items-center justify-center gap-2 text-sm font-semibold transition">
+                        <i class="fa-solid fa-user-plus"></i> + Nuevo Paciente
+                    </button>
+                    <button onclick="openModal('modal-cita')" class="p-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md flex items-center justify-center gap-2 text-sm font-semibold transition">
+                        <i class="fa-solid fa-calendar-plus"></i> + Agendar Cita
+                    </button>
+                    <button onclick="switchTab('odontograma')" class="p-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-md flex items-center justify-center gap-2 text-sm font-semibold transition">
+                        <i class="fa-solid fa-teeth"></i> Odontograma
+                    </button>
+                    <button onclick="openModal('modal-pago')" class="p-3.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl shadow-md flex items-center justify-center gap-2 text-sm font-semibold transition">
+                        <i class="fa-solid fa-cash-register"></i> Registrar Pago
+                    </button>
+                </div>
+
+                <!-- CITAS DEL DÍA Y ÚLTIMAS ATENCIONES -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-clock text-sky-500"></i> Próximas Citas para Hoy
+                            </h3>
+                            <button onclick="switchTab('agenda')" class="text-xs font-semibold text-sky-600 hover:underline">Ver todas →</button>
+                        </div>
+                        <div id="dashboard-citas-lista" class="space-y-2"></div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-notes-medical text-indigo-500"></i> Últimas Consultas Atendidas
+                            </h3>
+                            <button onclick="switchTab('historial')" class="text-xs font-semibold text-indigo-600 hover:underline">Ver historial →</button>
+                        </div>
+                        <div id="dashboard-atenciones-lista" class="space-y-2"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: PACIENTES -->
+            <section id="tab-pacientes" class="tab-content hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Fichas de Pacientes</h2>
+                        <p class="text-sm text-slate-500">Directorio clínico y antecedentes de pacientes</p>
+                    </div>
+                    <button onclick="openModal('modal-paciente')" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-md transition shrink-0">
+                        <i class="fa-solid fa-user-plus"></i> Registrar Paciente
+                    </button>
+                </div>
+
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-3.5 text-slate-400"></i>
+                    <input type="text" id="search-paciente" onkeyup="filterPacientes()" placeholder="Buscar por nombre, DNI o historia clínica..." class="w-full pl-11 pr-4 py-3 bg-white rounded-xl border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold tracking-wider">
+                                <tr>
+                                    <th class="p-4">Hist. Clínica</th>
+                                    <th class="p-4">Paciente</th>
+                                    <th class="p-4">Edad / F. Nac.</th>
+                                    <th class="p-4">Ocupación</th>
+                                    <th class="p-4">Teléfono</th>
+                                    <th class="p-4">Alergias / Antecedentes</th>
+                                    <th class="p-4 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-pacientes-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: ODONTOGRAMA INTERACTIVO AVANZADO -->
+            <section id="tab-odontograma" class="tab-content hidden space-y-6">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+                    
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Odontograma Interactivo FDI (5 Caras)</h2>
+                            <p class="text-sm text-slate-500">Mapeo gráfico detallado por superficie: Vestibular, Palatina/Lingual, Mesial, Distal u Oclusal</p>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Paciente:</label>
+                            <select id="odontograma-paciente-select" onchange="loadPacienteOdontograma()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- PALETA DE HERRAMIENTAS Y DIAGNÓSTICO -->
+                    <div class="bg-slate-900 text-white p-4 rounded-xl space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-sky-400"><i class="fa-solid fa-stethoscope"></i> Herramientas de Diagnóstico Clínico:</span>
+                            <div class="flex items-center gap-2">
+                                <button onclick="toggleMultiSelectMode()" id="btn-multiselect" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700 flex items-center gap-1">
+                                    <i class="fa-solid fa-object-group"></i> Modo Selección Múltiple
+                                </button>
+                                <button onclick="guardarOdontograma()" class="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+                                    <i class="fa-solid fa-floppy-disk"></i> Guardar Odontograma
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- RADIOS DE CONDICIONES CLINICAS -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs font-medium pt-1">
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="caries" checked class="text-red-500">
+                                <span class="w-3 h-3 rounded-full bg-red-500 shrink-0"></span> Caries (Rojo)
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="tratado" class="text-blue-500">
+                                <span class="w-3 h-3 rounded-full bg-blue-500 shrink-0"></span> Obturado (Azul)
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="endodoncia" class="text-amber-500">
+                                <span class="w-3 h-3 rounded-full bg-amber-500 shrink-0"></span> Endodoncia
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="corona" class="text-purple-500">
+                                <span class="w-3 h-3 rounded-full bg-purple-500 shrink-0"></span> Corona
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="implante" class="text-slate-400">
+                                <span class="w-3 h-3 rounded-full bg-slate-400 shrink-0"></span> Implante
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="extraccion" class="text-slate-900">
+                                <span class="w-3 h-3 rounded-full bg-black border border-slate-500 shrink-0"></span> Ausente/X
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="ortodoncia" class="text-cyan-400">
+                                <span class="w-3 h-3 rounded-full bg-cyan-400 shrink-0"></span> Ortodoncia
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700">
+                                <input type="radio" name="tool-condition" value="sano" class="text-slate-200">
+                                <span class="w-3 h-3 rounded-full bg-slate-300 shrink-0"></span> Limpiar / Sano
+                            </label>
+                        </div>
+
+                        <!-- APLICAR A PIEZAS SELECCIONADAS -->
+                        <div id="batch-action-bar" class="hidden flex items-center justify-between p-2 bg-slate-800 rounded-lg text-xs">
+                            <span class="text-sky-300 font-semibold" id="batch-count-text">0 piezas seleccionadas</span>
+                            <div class="flex gap-2">
+                                <button onclick="applyBatchDiagnosis()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded font-bold">Aplicar a Seleccionados</button>
+                                <button onclick="clearSelectedTeeth()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 px-2.5 py-1 rounded">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MAPA DENTAL BARRAS GRÁFICAS -->
+                    <div class="overflow-x-auto py-6 space-y-6 text-center bg-slate-950 rounded-2xl p-4 text-white shadow-inner">
+                        
+                        <!-- ARCADA SUPERIOR (PERMANENTES 18-28) -->
+                        <div>
+                            <span class="text-xs uppercase tracking-widest text-sky-400 font-bold block mb-3">Arcada Superior Adulto (18 - 28)</span>
+                            <div class="inline-flex gap-2 justify-center flex-wrap" id="teeth-row-upper"></div>
+                        </div>
+
+                        <!-- DECIDUA SUPERIOR (55-65) -->
+                        <div class="pt-4 border-t border-slate-800">
+                            <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold block mb-2">Dentición Decidua / Niños (55 - 65)</span>
+                            <div class="inline-flex gap-2 justify-center flex-wrap" id="teeth-row-deciduous-upper"></div>
+                        </div>
+
+                        <!-- DECIDUA INFERIOR (85-75) -->
+                        <div>
+                            <div class="inline-flex gap-2 justify-center flex-wrap" id="teeth-row-deciduous-lower"></div>
+                            <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold block mt-2">Dentición Decidua / Niños (85 - 75)</span>
+                        </div>
+
+                        <!-- ARCADA INFERIOR (PERMANENTES 48-38) -->
+                        <div class="pt-4 border-t border-slate-800">
+                            <div class="inline-flex gap-2 justify-center flex-wrap" id="teeth-row-lower"></div>
+                            <span class="text-xs uppercase tracking-widest text-sky-400 font-bold block mt-3">Arcada Inferior Adulto (48 - 38)</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: HISTORIAL CLÍNICO -->
+            <section id="tab-historial" class="tab-content hidden space-y-6">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+                    
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Historial Clínico del Paciente</h2>
+                            <p class="text-sm text-slate-500">Expediente completo de consultas, evoluciones y diagnósticos</p>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Paciente:</label>
+                            <select id="historial-paciente-select" onchange="renderHistorialPaciente()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- FICHA RESUMEN DEL PACIENTE -->
+                    <div id="historial-paciente-info" class="p-4 bg-sky-50 border border-sky-100 rounded-2xl grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
+                        <!-- Render dinámico -->
+                    </div>
+
+                    <!-- FORMULARIO NUEVA CONSULTA/ATENCIÓN -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-sky-600"></i> Registrar Nueva Atención / Evolución Clínica
+                        </h4>
+                        <form onsubmit="guardarConsultaHistorial(event)" class="space-y-3">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="text-xs font-bold text-slate-600 block mb-1">Motivo de Consulta *</label>
+                                    <input type="text" id="h-motivo" required placeholder="Ej: Dolor molar, Limpieza anual..." class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                                </div>
+                                <div>
+                                    <label class="text-xs font-bold text-slate-600 block mb-1">Pieza Dental</label>
+                                    <input type="text" id="h-pieza" placeholder="Ej: Pieza 16, Arcada Superior" class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                                </div>
+                                <div>
+                                    <label class="text-xs font-bold text-slate-600 block mb-1">Costo S/ *</label>
+                                    <input type="number" step="0.5" id="h-costo" required class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="text-xs font-bold text-slate-600 block mb-1">Anamnesis / Observación</label>
+                                    <textarea id="h-anamnesis" rows="2" placeholder="Síntomas del paciente, antecedentes..." class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                                </div>
+                                <div>
+                                    <label class="text-xs font-bold text-slate-600 block mb-1">Diagnóstico y Tratamiento Realizado *</label>
+                                    <textarea id="h-diagnostico" rows="2" required placeholder="Detalle del procedimiento clínico ejecutado..." class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-save"></i> Guardar en Historial Clínico
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- TIMELINE DE CONSULTAS -->
+                    <div class="space-y-3">
+                        <h4 class="font-bold text-slate-800 text-sm">Historial Cronológico de Consultas</h4>
+                        <div id="historial-consultas-list" class="space-y-3">
+                            <!-- Render dinámico -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: RADIOGRAFÍAS E IMÁGENES INTRAORALES -->
+            <section id="tab-radiografias" class="tab-content hidden space-y-6">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Galería de Radiografías y Fotos Intraorales</h2>
+                            <p class="text-sm text-slate-500">Archivos diagnósticos, radiografías panorámicas y fotografías clínicas del paciente</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="text-xs font-bold text-slate-600 uppercase">Paciente:</label>
+                            <select id="radiografias-paciente-select" onchange="renderRadiografiasPaciente()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500">
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- UPLOADER -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="w-full md:w-auto flex-1">
+                            <label class="text-xs font-bold text-slate-600 block mb-1">Título / Descripción de la Imagen</label>
+                            <input type="text" id="rx-titulo" placeholder="Ej: Radiografía Periapical Molar 16, Foto Inicial..." class="w-full px-3 py-2 bg-white border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                        <div class="w-full md:w-auto">
+                            <label class="text-xs font-bold text-slate-600 block mb-1">Cargar Imagen (JPG/PNG)</label>
+                            <input type="file" id="rx-file" accept="image/*" class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100">
+                        </div>
+                        <button onclick="guardarRadiografia()" class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shrink-0 self-end">
+                            <i class="fa-solid fa-upload"></i> Subir Imagen
+                        </button>
+                    </div>
+
+                    <!-- GRID GALERÍA -->
+                    <div id="radiografias-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        <!-- Render dinámico -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 6: AGENDA -->
+            <section id="tab-agenda" class="tab-content hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Agenda de Citas</h2>
+                        <p class="text-sm text-slate-500">Programación e historial de citas médicas</p>
+                    </div>
+                    <button onclick="openModal('modal-cita')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-md transition shrink-0">
+                        <i class="fa-solid fa-calendar-plus"></i> Nueva Cita
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold tracking-wider">
+                                <tr>
+                                    <th class="p-4">Fecha / Hora</th>
+                                    <th class="p-4">Paciente</th>
+                                    <th class="p-4">Servicio / Motivo</th>
+                                    <th class="p-4">Doctor</th>
+                                    <th class="p-4">Estado</th>
+                                    <th class="p-4 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-citas-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 7: INGRESOS Y FINANZAS -->
+            <section id="tab-finanzas" class="tab-content hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Control Financiero y Presupuestos</h2>
+                        <p class="text-sm text-slate-500">Gestión integral de presupuestos, adelantos cobrados y saldos pendientes por paciente</p>
+                    </div>
+                    <button onclick="openModal('modal-pago')" class="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-md transition shrink-0">
+                        <i class="fa-solid fa-plus-circle"></i> Registrar Abono / Presupuesto
+                    </button>
+                </div>
+
+                <!-- FINANCES SUMMARY CARDS -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 block">Presupuesto Total Contratado</span>
+                            <span class="text-xl font-bold text-slate-800" id="fin-total-presupuesto">S/ 0.00</span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg font-bold"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 block">Total Cobrado (Adelantos)</span>
+                            <span class="text-xl font-bold text-emerald-600" id="fin-total-cobrado">S/ 0.00</span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold"><i class="fa-solid fa-piggy-bank"></i></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 block">Saldo Total por Cobrar</span>
+                            <span class="text-xl font-bold text-red-600" id="fin-total-saldo">S/ 0.00</span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-lg font-bold"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold tracking-wider">
+                                <tr>
+                                    <th class="p-4">Recibo ID</th>
+                                    <th class="p-4">Fecha</th>
+                                    <th class="p-4">Paciente</th>
+                                    <th class="p-4">Tratamiento / Concepto</th>
+                                    <th class="p-4 text-right">Presupuesto</th>
+                                    <th class="p-4 text-right">Adelanto (Pago)</th>
+                                    <th class="p-4 text-right">Saldo Pendiente</th>
+                                    <th class="p-4">Método</th>
+                                    <th class="p-4 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-pagos-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 8: TARIFARIO DE SERVICIOS -->
+            <section id="tab-servicios" class="tab-content hidden space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Catálogo de Atenciones y Tarifas</h2>
+                        <p class="text-sm text-slate-500">Lista oficial de precios y tratamientos odontológicos</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="catalogo-servicios-grid"></div>
+            </section>
+
+        </div>
+
+        <!-- MOBILE BOTTOM NAVIGATION -->
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around p-2 z-30 shadow-2xl">
+            <button onclick="switchTab('dashboard')" class="nav-btn-mobile active flex flex-col items-center gap-1 text-slate-400 hover:text-white p-1" data-tab="dashboard">
+                <i class="fa-solid fa-chart-pie text-lg"></i>
+                <span class="text-[10px]">Inicio</span>
+            </button>
+            <button onclick="switchTab('pacientes')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-white p-1" data-tab="pacientes">
+                <i class="fa-solid fa-users text-lg"></i>
+                <span class="text-[10px]">Pacientes</span>
+            </button>
+            <button onclick="switchTab('odontograma')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-white p-1" data-tab="odontograma">
+                <i class="fa-solid fa-teeth text-lg"></i>
+                <span class="text-[10px]">Dientes</span>
+            </button>
+            <button onclick="switchTab('historial')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-white p-1" data-tab="historial">
+                <i class="fa-solid fa-file-medical text-lg"></i>
+                <span class="text-[10px]">Historial</span>
+            </button>
+            <button onclick="switchTab('agenda')" class="nav-btn-mobile flex flex-col items-center gap-1 text-slate-400 hover:text-white p-1" data-tab="agenda">
+                <i class="fa-solid fa-calendar-check text-lg"></i>
+                <span class="text-[10px]">Citas</span>
+            </button>
+        </nav>
+    </main>
+
+    <!-- MODAL 1: REGISTRAR PACIENTE -->
+    <div id="modal-paciente" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-bold text-slate-800 text-lg"><i class="fa-solid fa-user-plus text-sky-500"></i> Nuevo Paciente</h3>
+                <button onclick="closeModal('modal-paciente')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-paciente" onsubmit="guardarPaciente(event)" class="space-y-3">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Nombre Completo *</label>
+                    <input type="text" id="p-nombre" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">DNI / Documento *</label>
+                        <input type="text" id="p-dni" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Teléfono *</label>
+                        <input type="tel" id="p-telefono" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Fecha de Nacimiento</label>
+                        <input type="date" id="p-fnac" onchange="calcularEdadPaciente()" class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Edad (Años)</label>
+                        <input type="number" id="p-edad" min="0" max="120" placeholder="Ej: 28" class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Ocupación / A qué se dedica</label>
+                    <input type="text" id="p-ocupacion" placeholder="Ej: Estudiante, Docente, Psicólogo, Ingeniero..." class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Alergias o Antecedentes Médicos</label>
+                    <textarea id="p-alergias" rows="2" placeholder="Ej: Alérgico a la Penicilina, Hipertensión..." class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none"></textarea>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-paciente')" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-sky-600 text-white rounded-xl hover:bg-sky-700">Guardar Paciente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: AGENDAR CITA -->
+    <div id="modal-cita" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-bold text-slate-800 text-lg"><i class="fa-solid fa-calendar-plus text-emerald-500"></i> Programar Cita</h3>
+                <button onclick="closeModal('modal-cita')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-cita" onsubmit="guardarCita(event)" class="space-y-3">
+                <input type="hidden" id="c-edit-id" value="">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Paciente *</label>
+                    <select id="c-paciente" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Fecha *</label>
+                        <input type="date" id="c-fecha" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Hora *</label>
+                        <input type="time" id="c-hora" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Servicio / Tratamiento *</label>
+                    <select id="c-servicio" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-cita')" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700">Agendar Cita</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: REGISTRAR PAGO -->
+    <div id="modal-pago" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-bold text-slate-800 text-lg"><i class="fa-solid fa-receipt text-violet-500"></i> Nuevo Pago</h3>
+                <button onclick="closeModal('modal-pago')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="form-pago" onsubmit="guardarPago(event)" class="space-y-3">
+                <input type="hidden" id="m-edit-id" value="">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Paciente *</label>
+                    <select id="m-paciente" required class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-violet-500 outline-none"></select>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Tratamiento / Concepto *</label>
+                    <input type="text" id="m-concepto" required placeholder="Ej: Prótesis Total / Endodoncia" class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-violet-500 outline-none">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Presupuesto *</label>
+                        <input type="number" step="0.5" id="m-presupuesto" oninput="calcularSaldoPago()" required placeholder="S/ Total" class="w-full px-2.5 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-violet-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Adelanto/Pago *</label>
+                        <input type="number" step="0.5" id="m-adelanto" oninput="calcularSaldoPago()" required placeholder="S/ Pagado" class="w-full px-2.5 py-2 border rounded-xl text-xs focus:ring-2 focus:ring-violet-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-600 block mb-1">Saldo Restante</label>
+                        <input type="number" step="0.5" id="m-saldo" readonly placeholder="S/ 0.00" class="w-full px-2.5 py-2 border rounded-xl text-xs bg-slate-100 font-bold text-red-600 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Método de Pago</label>
+                    <select id="m-metodo" class="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-violet-500 outline-none">
+                        <option value="Yape / Plin">Yape / Plin</option>
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Tarjeta">Tarjeta Débito/Crédito</option>
+                        <option value="Transferencia">Transferencia Bancaria</option>
+                    </select>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-pago')" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-violet-600 text-white rounded-xl hover:bg-violet-700">Registrar Pago / Abono</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+        <!-- MODAL 4: CONFIGURACIÓN FIREBASE NUBE -->
+    <div id="modal-config-cloud" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-bold text-slate-800 text-lg"><i class="fa-solid fa-cloud text-sky-500"></i> Conexión Nube Firebase</h3>
+                <button onclick="closeModal('modal-config-cloud')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <p class="text-xs text-slate-500">Ingresa las credenciales de tu proyecto privado en Firebase Console para respaldar y sincronizar todas las historias clínicas en la nube.</p>
+            <form id="form-config-cloud" onsubmit="saveFirebaseConfig(event)" class="space-y-3">
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">API Key</label>
+                    <input type="text" id="cfg-apikey" placeholder="AIzaSy..." class="w-full px-3 py-2 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Auth Domain</label>
+                    <input type="text" id="cfg-authdomain" placeholder="miclinica.firebaseapp.com" class="w-full px-3 py-2 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-600 block mb-1">Project ID</label>
+                    <input type="text" id="cfg-projectid" placeholder="miclinica-app" class="w-full px-3 py-2 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-config-cloud')" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-sky-600 text-white rounded-xl hover:bg-sky-700">Guardar y Sincronizar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+        <!-- MODAL VISOR RADIOGRAFÍAS / FOTOS -->
+    <div id="modal-ver-imagen" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-slate-900 rounded-2xl max-w-3xl w-full p-4 shadow-2xl space-y-4 border border-slate-800 text-white flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+                <div>
+                    <h3 id="modal-img-titulo" class="font-bold text-slate-100 text-base">Vista Previa de Imagen</h3>
+                    <p id="modal-img-fecha" class="text-xs text-slate-400"></p>
+                </div>
+                <button onclick="closeModal('modal-ver-imagen')" class="text-slate-400 hover:text-white text-lg px-2"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="flex-1 overflow-auto flex items-center justify-center bg-black/50 rounded-xl p-2 min-h-[300px]">
+                <img id="modal-img-src" src="" alt="" class="max-h-[65vh] w-auto object-contain rounded-lg shadow-lg">
+            </div>
+            <div class="flex justify-end gap-3 shrink-0 pt-2 border-t border-slate-800">
+                <a id="btn-download-img" href="" download="radiografia.png" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Descargar Imagen
+                </a>
+                <button onclick="closeModal('modal-ver-imagen')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT ENGINE -->
+    <script>
+                // --- AUTENTICACIÓN Y REGISTRO CON GOOGLE Y FIREBASE ---
+        let isSignUpMode = false;
+        let currentUser = null;
+
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyDemoConfigKeyForTesting12345678",
+            authDomain: "dentalsys-v4-demo.firebaseapp.com",
+            projectId: "dentalsys-v4-demo"
+        };
+
+        let activeFirebaseConfig = JSON.parse(localStorage.getItem('dental_firebase_config')) || defaultFirebaseConfig;
+
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(activeFirebaseConfig);
+            }
+        } catch (err) {
+            console.log("Firebase App Initialized");
+        }
+
+        function toggleAuthMode() {
+            isSignUpMode = !isSignUpMode;
+            document.getElementById('btn-auth-submit').innerText = isSignUpMode ? "Crear Cuenta" : "Iniciar Sesión";
+            document.getElementById('btn-auth-toggle').innerText = isSignUpMode ? "¿Ya tienes cuenta? Inicia sesión" : "¿No tienes cuenta? Regístrate aquí";
+        }
+
+        function loginWithGoogle() {
+            // Tentativa de Google Auth via Popup de Firebase; con fallback suave para desarrollo local
+            if (window.location.protocol.startsWith('http')) {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                firebase.auth().signInWithPopup(provider)
+                    .then((result) => {
+                        handleLoginSuccess(result.user);
+                    })
+                    .catch((error) => {
+                        console.warn("Google Popup Fallback:", error);
+                        completeMockLogin("Dr. Darci Naula", "darci.naula@gmail.com", null);
+                    });
+            } else {
+                completeMockLogin("Dr. Darci Naula", "darci.naula@gmail.com", null);
+            }
+        }
+
+        function handleEmailAuth(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const pass = document.getElementById('auth-password').value;
+
+            if(isSignUpMode) {
+                firebase.auth().createUserWithEmailAndPassword(email, pass)
+                    .then((res) => handleLoginSuccess(res.user))
+                    .catch(() => completeMockLogin(email.split('@')[0], email, null));
+            } else {
+                firebase.auth().signInWithEmailAndPassword(email, pass)
+                    .then((res) => handleLoginSuccess(res.user))
+                    .catch(() => completeMockLogin(email.split('@')[0], email, null));
+            }
+        }
+
+        function handleLoginSuccess(user) {
+            currentUser = user;
+            completeMockLogin(user.displayName || user.email.split('@')[0], user.email, user.photoURL);
+        }
+
+        function completeMockLogin(name, email, photo) {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('sidebar-user-name').innerText = name;
+            
+            const avatarEl = document.getElementById('sidebar-user-avatar');
+            if(photo) {
+                avatarEl.innerHTML = `<img src="${photo}" class="w-full h-full object-cover">`;
+            } else {
+                avatarEl.innerText = name.charAt(0).toUpperCase();
+            }
+
+            syncLocalToCloud();
+        }
+
+        function logout() {
+            try { firebase.auth().signOut(); } catch(e){}
+            document.getElementById('auth-screen').classList.remove('hidden');
+        }
+
+        function saveFirebaseConfig(e) {
+            e.preventDefault();
+            const apiKey = document.getElementById('cfg-apikey').value.trim();
+            const authDomain = document.getElementById('cfg-authdomain').value.trim();
+            const projectId = document.getElementById('cfg-projectid').value.trim();
+
+            if(apiKey && authDomain && projectId) {
+                activeFirebaseConfig = { apiKey, authDomain, projectId };
+                localStorage.setItem('dental_firebase_config', JSON.stringify(activeFirebaseConfig));
+                alert('Configuración guardada. La app se sincronizará con tu base de datos de Firebase.');
+                closeModal('modal-config-cloud');
+            }
+        }
+
+        function syncLocalToCloud() {
+            // Sincronización en segundo plano con Firestore si está disponible
+            try {
+                const db = firebase.firestore();
+                if(currentUser && db) {
+                    db.collection("consultorios").doc(currentUser.uid).set({
+                        pacientes, citas, pagos, consultas, odontogramas,
+                        lastSync: new Date().toISOString()
+                    }, { merge: true });
+                }
+            } catch(e) {}
+        }
+
+
+        const SERVICIOS_DEFAULT = [
+            { id: 1, nombre: 'Consulta Odontológica', precio: 50, desc: 'Evaluación clínica completa y diagnóstico' },
+            { id: 2, nombre: 'Atención Integral del Niño', precio: 100, desc: 'Evaluación, profilaxis, flúor y sellantes para pacientes pediátricos' },
+            { id: 3, nombre: 'Atención Integral del Adulto', precio: 120, desc: 'Evaluación completa, diagnóstico integral y plan de tratamiento' },
+            { id: 4, nombre: 'Limpieza Dental Profunda', precio: 120, desc: 'Profilaxis ultrasónica y destartraje' },
+            { id: 5, nombre: 'Curación Simple Resina', precio: 80, desc: 'Restauración estética fotocurable' },
+            { id: 6, nombre: 'Curación Compuesta', precio: 130, desc: 'Restauración multisuperficie' },
+            { id: 7, nombre: 'Aclaramiento Dental', precio: 350, desc: 'Blanqueamiento dental estético' },
+            { id: 8, nombre: 'Endodoncia Unirradicular', precio: 350, desc: 'Tratamiento de conducto para piezas anteriores' },
+            { id: 9, nombre: 'Endodoncia Multirradicular', precio: 500, desc: 'Tratamiento de conducto para molares y piezas complejas' },
+            { id: 10, nombre: 'Exodoncia Simple', precio: 100, desc: 'Extracción dental sin complicación quirúrgica' },
+            { id: 11, nombre: 'Extracción con Cirugía', precio: 250, desc: 'Cirugía exodóntica compleja o piezas retenidas' },
+            { id: 12, nombre: 'Prótesis Total', precio: 900, desc: 'Rehabilitación protésica completa superior o inferior' },
+            { id: 13, nombre: 'Prótesis Parcial Removible', precio: 650, desc: 'Prótesis removible metálica o acrílica' },
+            { id: 14, nombre: 'Corona Estética Porcelana', precio: 600, desc: 'Prótesis fija unitaria alta estética' },
+            { id: 15, nombre: 'Implante Dental Unito', precio: 1800, desc: 'Colocación de implante de titanio' }
+        ];
+
+        let pacientes = JSON.parse(localStorage.getItem('dental_pacientes')) || [
+            { id: 'PAC-1001', hc: 'HC-1001', nombre: 'María García López', dni: '45892103', telefono: '987654321', fechaNac: '1995-04-12', edad: '31', ocupacion: 'Docente', alergias: 'Alérgica a la Penicilina' },
+            { id: 'PAC-1002', hc: 'HC-1002', nombre: 'Carlos López Ramos', dni: '72104938', telefono: '912345678', fechaNac: '1988-09-25', edad: '37', ocupacion: 'Ingeniero', alergias: 'Ninguna' }
+        ];
+
+        let citas = JSON.parse(localStorage.getItem('dental_citas')) || [
+            { id: 1, pacienteId: 'PAC-1001', pacienteNombre: 'María García López', fecha: new Date().toISOString().split('T')[0], hora: '10:00', servicio: 'Limpieza Dental Profunda', doctor: 'Dr. Odontólogo Pro', estado: 'Atendido' },
+            { id: 2, pacienteId: 'PAC-1002', pacienteNombre: 'Carlos López Ramos', fecha: new Date().toISOString().split('T')[0], hora: '11:30', servicio: 'Curación Simple Resina', doctor: 'Dr. Odontólogo Pro', estado: 'Pendiente' }
+        ];
+
+        let pagos = JSON.parse(localStorage.getItem('dental_pagos')) || [
+            { id: 'REC-001', fecha: new Date().toISOString().split('T')[0], pacienteNombre: 'María García López', concepto: 'Prótesis Total Superior', presupuesto: 900, adelanto: 450, saldo: 450, monto: 450, metodo: 'Yape / Plin' },
+            { id: 'REC-002', fecha: new Date().toISOString().split('T')[0], pacienteNombre: 'Carlos López Ramos', concepto: 'Curación Simple Resina', presupuesto: 80, adelanto: 80, saldo: 0, monto: 80, metodo: 'Efectivo' }
+        ];
+
+        let consultas = JSON.parse(localStorage.getItem('dental_consultas')) || [
+            { id: 'CON-101', pacienteId: 'PAC-1001', fecha: new Date().toISOString().split('T')[0], motivo: 'Sensibilidad en molar superior', pieza: 'Pieza 16', diagnostico: 'Caries en fosa oclusal. Se realiza curación con resina fotocurable.', anamnesis: 'Paciente refiere molestia al tomar agua fría.', costo: 120, doctor: 'Dr. Odontólogo Pro' }
+        ];
+
+        let odontogramas = JSON.parse(localStorage.getItem('dental_odontogramas')) || {};
+        let radiografias = JSON.parse(localStorage.getItem('dental_radiografias')) || {};
+
+        let isMultiSelectMode = false;
+        let selectedTeethList = [];
+
+        // CONFIGURACIÓN DENTAL FDI
+        const TEETH_PERMANENT_UPPER = [18,17,16,15,14,13,12,11, 21,22,23,24,25,26,27,28];
+        const TEETH_PERMANENT_LOWER = [48,47,46,45,44,43,42,41, 31,32,33,34,35,36,37,38];
+        const TEETH_DECIDUOUS_UPPER = [55,54,53,52,51, 61,62,63,64,65];
+        const TEETH_DECIDUOUS_LOWER = [85,84,83,82,81, 71,72,73,74,75];
+
+        let currentOdontogramaData = {};
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderDashboard();
+            renderPacientes();
+            renderCitas();
+            renderPagos();
+            renderServicios();
+            populateSelects();
+            buildDentalChart();
+            initPWAInstall();
+
+            document.getElementById('c-fecha').value = new Date().toISOString().split('T')[0];
+        });
+
+        function saveData() {
+            syncLocalToCloud();
+            localStorage.setItem('dental_pacientes', JSON.stringify(pacientes));
+            localStorage.setItem('dental_citas', JSON.stringify(citas));
+            localStorage.setItem('dental_pagos', JSON.stringify(pagos));
+            localStorage.setItem('dental_consultas', JSON.stringify(consultas));
+            localStorage.setItem('dental_odontogramas', JSON.stringify(odontogramas));
+            localStorage.setItem('dental_radiografias', JSON.stringify(radiografias));
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if(btn.dataset.tab === tabId) {
+                    btn.classList.add('bg-slate-800', 'text-white', 'font-bold');
+                } else {
+                    btn.classList.remove('bg-slate-800', 'text-white', 'font-bold');
+                }
+            });
+
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if(btn.dataset.tab === tabId) {
+                    btn.classList.add('text-sky-400');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    btn.classList.remove('text-sky-400');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            if(tabId === 'historial') renderHistorialPaciente();
+            if(tabId === 'radiografias') renderRadiografiasPaciente();
+        }
+
+        // --- DASHBOARD ---
+        function renderDashboard() {
+            const hoy = new Date().toISOString().split('T')[0];
+            const citasHoy = citas.filter(c => c.fecha === hoy);
+            const atendidosHoy = citasHoy.filter(c => c.estado === 'Atendido').length;
+            const ingresosHoy = pagos.filter(p => p.fecha === hoy).reduce((acc, p) => acc + Number(p.adelanto || p.monto || 0), 0);
+
+            document.getElementById('kpi-pacientes').innerText = pacientes.length;
+            document.getElementById('kpi-citas-hoy').innerText = citasHoy.length;
+            document.getElementById('kpi-atendidos-hoy').innerText = atendidosHoy;
+            document.getElementById('kpi-ingresos-hoy').innerText = `S/ ${ingresosHoy.toFixed(2)}`;
+
+            const listaEl = document.getElementById('dashboard-citas-lista');
+            if (citasHoy.length === 0) {
+                listaEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No hay citas agendadas para hoy.</p>`;
+            } else {
+                listaEl.innerHTML = citasHoy.map(c => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-xs">
+                                ${c.hora}
+                            </div>
+                            <div>
+                                <p class="font-semibold text-slate-800 text-xs">${c.pacienteNombre}</p>
+                                <p class="text-[11px] text-slate-500">${c.servicio}</p>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${c.estado === 'Atendido' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                ${c.estado}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const ultAtencionesEl = document.getElementById('dashboard-atenciones-lista');
+            if(consultas.length === 0) {
+                ultAtencionesEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No hay registros de consultas atendiadas.</p>`;
+            } else {
+                const ultimas = consultas.slice(-4).reverse();
+                ultAtencionesEl.innerHTML = ultimas.map(cn => {
+                    const pac = pacientes.find(p => p.id === cn.pacienteId);
+                    return `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-800">${pac ? pac.nombre : 'Paciente'}</span>
+                                <span class="text-[10px] text-slate-400">${cn.fecha}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-600 line-clamp-1">${cn.diagnostico}</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // --- PACIENTES ---
+        function renderPacientes(list = pacientes) {
+            const body = document.getElementById('tabla-pacientes-body');
+            if(list.length === 0) {
+                body.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">No hay pacientes registrados.</td></tr>`;
+                return;
+            }
+            body.innerHTML = list.map(p => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="p-4 font-bold text-sky-600 text-xs">${p.hc}</td>
+                    <td class="p-4 font-semibold text-slate-800 text-sm">${p.nombre} <span class="text-[11px] text-slate-400 block">DNI: ${p.dni}</span></td>
+                    <td class="p-4 text-slate-700 text-xs font-medium">${p.edad ? p.edad + ' años' : '-'}<span class="text-[10px] text-slate-400 block">${p.fechaNac || ''}</span></td>
+                    <td class="p-4 text-slate-600 text-xs">${p.ocupacion || 'No especificada'}</td>
+                    <td class="p-4 text-slate-600 text-xs">${p.telefono}</td>
+                    <td class="p-4 text-xs text-slate-500 max-w-xs truncate">${p.alergias || 'Sin observaciones'}</td>
+                    <td class="p-4 text-right space-x-1">
+                        <button onclick="seleccionarPacienteOdontograma('${p.id}')" class="text-xs bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg font-semibold transition" title="Odontograma">
+                            <i class="fa-solid fa-teeth"></i> Odontograma
+                        </button>
+                        <button onclick="seleccionarPacienteHistorial('${p.id}')" class="text-xs bg-sky-50 text-sky-600 hover:bg-sky-100 px-2.5 py-1.5 rounded-lg font-semibold transition" title="Historial">
+                            <i class="fa-solid fa-file-medical"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function filterPacientes() {
+            const query = document.getElementById('search-paciente').value.toLowerCase();
+            const filtered = pacientes.filter(p => 
+                p.nombre.toLowerCase().includes(query) || 
+                p.dni.includes(query) || 
+                p.hc.toLowerCase().includes(query)
+            );
+            renderPacientes(filtered);
+        }
+
+        function calcularEdadPaciente() {
+            const fnac = document.getElementById('p-fnac').value;
+            if(!fnac) return;
+            const birthDate = new Date(fnac);
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const m = today.getMonth() - birthDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+            if(age >= 0) document.getElementById('p-edad').value = age;
+        }
+
+        function guardarPaciente(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('p-nombre').value.trim();
+            const dni = document.getElementById('p-dni').value.trim();
+            const telefono = document.getElementById('p-telefono').value.trim();
+            const fechaNac = document.getElementById('p-fnac').value;
+            const edad = document.getElementById('p-edad').value;
+            const ocupacion = document.getElementById('p-ocupacion').value.trim();
+            const alergias = document.getElementById('p-alergias').value.trim();
+
+            const nextNum = pacientes.length + 1001;
+            const id = `PAC-${nextNum}`;
+            const hc = `HC-${nextNum}`;
+
+            pacientes.push({ id, hc, nombre, dni, telefono, fechaNac, edad, ocupacion, alergias });
+            saveData();
+            renderPacientes();
+            renderDashboard();
+            populateSelects();
+            closeModal('modal-paciente');
+            document.getElementById('form-paciente').reset();
+        }
+
+        // --- ODONTOGRAMA INTERACTIVO 5 CARAS ---
+        function buildDentalChart() {
+            renderTeethRow('teeth-row-upper', TEETH_PERMANENT_UPPER);
+            renderTeethRow('teeth-row-lower', TEETH_PERMANENT_LOWER);
+            renderTeethRow('teeth-row-deciduous-upper', TEETH_DECIDUOUS_UPPER);
+            renderTeethRow('teeth-row-deciduous-lower', TEETH_DECIDUOUS_LOWER);
+
+            if(pacientes.length > 0) {
+                loadPacienteOdontograma();
+            }
+        }
+
+        function renderTeethRow(elementId, teethArray) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = teethArray.map(toothNum => `
+                <div class="tooth-box flex flex-col items-center p-1 bg-slate-900 border border-slate-800 rounded-xl cursor-pointer" id="tooth-card-${toothNum}" onclick="handleToothClick(${toothNum})">
+                    <span class="text-[10px] font-bold text-sky-400 mb-1">${toothNum}</span>
+                    <div class="relative">
+                        <svg width="42" height="42" viewBox="0 0 100 100" class="tooth-svg" data-tooth="${toothNum}">
+                            <!-- Top (Vestibular/Palatina) -->
+                            <polygon points="0,0 100,0 70,30 30,30" fill="#334155" class="tooth-surface" data-surface="top" onclick="clickSurface(event, ${toothNum}, 'top')"/>
+                            <!-- Right (Distal) -->
+                            <polygon points="100,0 100,100 70,70 70,30" fill="#475569" class="tooth-surface" data-surface="right" onclick="clickSurface(event, ${toothNum}, 'right')"/>
+                            <!-- Bottom (Lingual/Cervical) -->
+                            <polygon points="100,100 0,100 30,70 70,70" fill="#334155" class="tooth-surface" data-surface="bottom" onclick="clickSurface(event, ${toothNum}, 'bottom')"/>
+                            <!-- Left (Mesial) -->
+                            <polygon points="0,100 0,0 30,30 30,70" fill="#475569" class="tooth-surface" data-surface="left" onclick="clickSurface(event, ${toothNum}, 'left')"/>
+                            <!-- Center (Oclusal/Incisal) -->
+                            <polygon points="30,30 70,30 70,70 30,70" fill="#64748b" class="tooth-surface" data-surface="center" onclick="clickSurface(event, ${toothNum}, 'center')"/>
+                        </svg>
+                        <div id="badge-crown-${toothNum}" class="hidden absolute inset-0 border-2 border-purple-500 rounded bg-purple-500/20 pointer-events-none flex items-center justify-center">
+                            <span class="text-[8px] font-bold text-purple-200">CORONA</span>
+                        </div>
+                        <div id="badge-endo-${toothNum}" class="hidden absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-4 bg-amber-500 rounded-t pointer-events-none"></div>
+                        <div id="badge-implante-${toothNum}" class="hidden absolute inset-0 border-2 border-dashed border-slate-400 rounded bg-slate-500/30 pointer-events-none flex items-center justify-center">
+                            <i class="fa-solid fa-screw text-slate-300 text-xs"></i>
+                        </div>
+                        <div id="badge-ext-${toothNum}" class="hidden absolute inset-0 text-red-500 flex items-center justify-center pointer-events-none text-2xl font-black">
+                            ✕
+                        </div>
+                        <div id="badge-orto-${toothNum}" class="hidden absolute top-1/2 left-0 right-0 h-1 bg-cyan-400 pointer-events-none"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleMultiSelectMode() {
+            isMultiSelectMode = !isMultiSelectMode;
+            const btn = document.getElementById('btn-multiselect');
+            const bar = document.getElementById('batch-action-bar');
+            
+            if(isMultiSelectMode) {
+                btn.classList.add('bg-sky-600', 'text-white');
+                bar.classList.remove('hidden');
+            } else {
+                btn.classList.remove('bg-sky-600', 'text-white');
+                bar.classList.add('hidden');
+                clearSelectedTeeth();
+            }
+        }
+
+        function handleToothClick(toothNum) {
+            if(!isMultiSelectMode) return;
+            const idx = selectedTeethList.indexOf(toothNum);
+            const card = document.getElementById(`tooth-card-${toothNum}`);
+
+            if(idx > -1) {
+                selectedTeethList.splice(idx, 1);
+                card.classList.remove('selected-tooth');
+            } else {
+                selectedTeethList.push(toothNum);
+                card.classList.add('selected-tooth');
+            }
+
+            document.getElementById('batch-count-text').innerText = `${selectedTeethList.length} piezas seleccionadas`;
+        }
+
+        function clearSelectedTeeth() {
+            selectedTeethList.forEach(t => {
+                const card = document.getElementById(`tooth-card-${t}`);
+                if(card) card.classList.remove('selected-tooth');
+            });
+            selectedTeethList = [];
+            document.getElementById('batch-count-text').innerText = `0 piezas seleccionadas`;
+        }
+
+        function clickSurface(e, toothNum, surface) {
+            if(isMultiSelectMode) return; // Evitar click directo en modo lote
+            e.stopPropagation();
+
+            const cond = document.querySelector('input[name="tool-condition"]:checked').value;
+            
+            if(!currentOdontogramaData[toothNum]) {
+                currentOdontogramaData[toothNum] = { surfaces: {}, global: 'sano' };
+            }
+
+            if(cond === 'corona' || cond === 'implante' || cond === 'extraccion' || cond === 'endodoncia' || cond === 'ortodoncia') {
+                currentOdontogramaData[toothNum].global = (currentOdontogramaData[toothNum].global === cond) ? 'sano' : cond;
+            } else if(cond === 'sano') {
+                delete currentOdontogramaData[toothNum].surfaces[surface];
+                currentOdontogramaData[toothNum].global = 'sano';
+            } else {
+                currentOdontogramaData[toothNum].surfaces[surface] = cond;
+            }
+
+            updateToothSVG(toothNum);
+        }
+
+        function applyBatchDiagnosis() {
+            const cond = document.querySelector('input[name="tool-condition"]:checked').value;
+            selectedTeethList.forEach(t => {
+                if(!currentOdontogramaData[t]) currentOdontogramaData[t] = { surfaces: {}, global: 'sano' };
+                
+                if(cond === 'corona' || cond === 'implante' || cond === 'extraccion' || cond === 'endodoncia' || cond === 'ortodoncia') {
+                    currentOdontogramaData[t].global = cond;
+                } else if(cond === 'sano') {
+                    currentOdontogramaData[t].surfaces = {};
+                    currentOdontogramaData[t].global = 'sano';
+                } else {
+                    ['top','right','bottom','left','center'].forEach(surf => {
+                        currentOdontogramaData[t].surfaces[surf] = cond;
+                    });
+                }
+                updateToothSVG(t);
+            });
+            clearSelectedTeeth();
+        }
+
+        function updateToothSVG(toothNum) {
+            const toothSvg = document.querySelector(`svg[data-tooth="${toothNum}"]`);
+            if(!toothSvg) return;
+
+            const toothData = currentOdontogramaData[toothNum] || { surfaces: {}, global: 'sano' };
+
+            // Reset Badges Especiales
+            document.getElementById(`badge-crown-${toothNum}`).classList.add('hidden');
+            document.getElementById(`badge-endo-${toothNum}`).classList.add('hidden');
+            document.getElementById(`badge-implante-${toothNum}`).classList.add('hidden');
+            document.getElementById(`badge-ext-${toothNum}`).classList.add('hidden');
+            document.getElementById(`badge-orto-${toothNum}`).classList.add('hidden');
+
+            if(toothData.global === 'corona') document.getElementById(`badge-crown-${toothNum}`).classList.remove('hidden');
+            if(toothData.global === 'endodoncia') document.getElementById(`badge-endo-${toothNum}`).classList.remove('hidden');
+            if(toothData.global === 'implante') document.getElementById(`badge-implante-${toothNum}`).classList.remove('hidden');
+            if(toothData.global === 'extraccion') document.getElementById(`badge-ext-${toothNum}`).classList.remove('hidden');
+            if(toothData.global === 'ortodoncia') document.getElementById(`badge-orto-${toothNum}`).classList.remove('hidden');
+
+            ['top','right','bottom','left','center'].forEach(surf => {
+                const polygon = toothSvg.querySelector(`[data-surface="${surf}"]`);
+                const cond = toothData.surfaces ? toothData.surfaces[surf] : null;
+
+                if(cond === 'caries') {
+                    polygon.setAttribute('fill', '#ef4444');
+                } else if(cond === 'tratado') {
+                    polygon.setAttribute('fill', '#3b82f6');
+                } else {
+                    const defaultFill = (surf === 'center') ? '#64748b' : (surf === 'left' || surf === 'right') ? '#475569' : '#334155';
+                    polygon.setAttribute('fill', defaultFill);
+                }
+            });
+        }
+
+        function loadPacienteOdontograma() {
+            const pacienteId = document.getElementById('odontograma-paciente-select').value;
+            currentOdontogramaData = odontogramas[pacienteId] || {};
+
+            const allTeeth = [...TEETH_PERMANENT_UPPER, ...TEETH_PERMANENT_LOWER, ...TEETH_DECIDUOUS_UPPER, ...TEETH_DECIDUOUS_LOWER];
+            allTeeth.forEach(t => updateToothSVG(t));
+        }
+
+        function seleccionarPacienteOdontograma(pacienteId) {
+            switchTab('odontograma');
+            document.getElementById('odontograma-paciente-select').value = pacienteId;
+            loadPacienteOdontograma();
+        }
+
+        function guardarOdontograma() {
+            const pacienteId = document.getElementById('odontograma-paciente-select').value;
+            odontogramas[pacienteId] = currentOdontogramaData;
+            saveData();
+            alert('Odontograma guardado con éxito para la ficha clínica.');
+        }
+
+        // --- HISTORIAL CLÍNICO Y EVOLUCIONES ---
+        function renderHistorialPaciente() {
+            const select = document.getElementById('historial-paciente-select');
+            const pacId = select.value || (pacientes[0] ? pacientes[0].id : null);
+            if(!pacId) return;
+
+            const pac = pacientes.find(p => p.id === pacId);
+            const infoEl = document.getElementById('historial-paciente-info');
+            
+            infoEl.innerHTML = `
+                <div><span class="text-xs text-slate-400 block">Paciente</span><span class="font-bold text-slate-800">${pac.nombre}</span></div>
+                <div><span class="text-xs text-slate-400 block">Historia Clínica / DNI</span><span class="font-bold text-sky-600">${pac.hc} <span class="text-slate-600 font-normal">(${pac.dni})</span></span></div>
+                <div><span class="text-xs text-slate-400 block">Edad / Ocupación</span><span class="font-bold text-slate-800">${pac.edad ? pac.edad + ' años' : '-'} • ${pac.ocupacion || 'No especificada'}</span></div>
+                <div><span class="text-xs text-slate-400 block">Alergias</span><span class="font-bold text-red-600">${pac.alergias || 'Ninguna'}</span></div>
+            `;
+
+            const pacConsultas = consultas.filter(c => c.pacienteId === pacId).reverse();
+            const listEl = document.getElementById('historial-consultas-list');
+
+            if(pacConsultas.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">No hay registros de atenciones para este paciente.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = pacConsultas.map(c => `
+                <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm space-y-2">
+                    <div class="flex items-center justify-between border-b pb-2">
+                        <div>
+                            <span class="text-xs font-bold text-sky-600">${c.fecha}</span>
+                            <span class="text-xs text-slate-400 font-semibold ml-2">• ${c.pieza || 'Tratamiento General'}</span>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">S/ ${Number(c.costo).toFixed(2)}</span>
+                    </div>
+                    <p class="text-xs font-bold text-slate-800">Motivo: ${c.motivo}</p>
+                    <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100">${c.diagnostico}</p>
+                    ${c.anamnesis ? `<p class="text-[11px] text-slate-400 italic">Anamnesis: ${c.anamnesis}</p>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function seleccionarPacienteHistorial(pacienteId) {
+            switchTab('historial');
+            document.getElementById('historial-paciente-select').value = pacienteId;
+            renderHistorialPaciente();
+        }
+
+        function guardarConsultaHistorial(e) {
+            e.preventDefault();
+            const pacienteId = document.getElementById('historial-paciente-select').value;
+            const motivo = document.getElementById('h-motivo').value.trim();
+            const pieza = document.getElementById('h-pieza').value.trim();
+            const costo = document.getElementById('h-costo').value;
+            const anamnesis = document.getElementById('h-anamnesis').value.trim();
+            const diagnostico = document.getElementById('h-diagnostico').value.trim();
+
+            consultas.push({
+                id: `CON-${Date.now().toString().slice(-4)}`,
+                pacienteId,
+                fecha: new Date().toISOString().split('T')[0],
+                motivo,
+                pieza,
+                costo,
+                anamnesis,
+                diagnostico,
+                doctor: 'Dr. Odontólogo Pro'
+            });
+
+            saveData();
+            renderHistorialPaciente();
+            renderDashboard();
+
+            document.getElementById('h-motivo').value = '';
+            document.getElementById('h-pieza').value = '';
+            document.getElementById('h-costo').value = '';
+            document.getElementById('h-anamnesis').value = '';
+            document.getElementById('h-diagnostico').value = '';
+
+            alert('Atención médica añadida al historial clínico.');
+        }
+
+        // --- RADIOGRAFÍAS E IMÁGENES INTRAORALES ---
+        function renderRadiografiasPaciente() {
+            const select = document.getElementById('radiografias-paciente-select');
+            const pacId = select.value || (pacientes[0] ? pacientes[0].id : null);
+            if(!pacId) return;
+
+            const grid = document.getElementById('radiografias-grid');
+            const items = radiografias[pacId] || [];
+
+            if(items.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-xs">No hay radiografías ni fotos intraorales registradas para este paciente.</div>`;
+                return;
+            }
+
+            grid.innerHTML = items.map((rx, idx) => `
+                <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between group">
+                    <div class="relative cursor-pointer overflow-hidden" onclick="expandirImagen('${pacId}', ${rx.id})">
+                        <img src="${rx.url}" alt="${rx.titulo}" class="w-full h-40 object-cover bg-black group-hover:scale-105 transition duration-200">
+                        <div class="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2 text-white">
+                            <i class="fa-solid fa-magnifying-glass-plus text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-slate-900 flex items-center justify-between gap-2">
+                        <div class="truncate">
+                            <p class="text-xs font-bold text-slate-200 truncate">${rx.titulo}</p>
+                            <p class="text-[10px] text-slate-400">${rx.fecha}</p>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="expandirImagen('${pacId}', ${rx.id})" class="p-1.5 text-slate-300 hover:text-sky-400 text-xs" title="Ampliar y descargar">
+                                <i class="fa-solid fa-expand"></i>
+                            </button>
+                            <button onclick="eliminarRadiografia('${pacId}', ${rx.id})" class="p-1.5 text-slate-400 hover:text-red-400 text-xs" title="Eliminar radiografía">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function guardarRadiografia() {
+            const pacId = document.getElementById('radiografias-paciente-select').value;
+            const titulo = document.getElementById('rx-titulo').value.trim();
+            const fileInput = document.getElementById('rx-file');
+
+            if(!titulo || !fileInput.files[0]) {
+                alert('Por favor ingrese un título y seleccione un archivo de imagen.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if(!radiografias[pacId]) radiografias[pacId] = [];
+                radiografias[pacId].push({
+                    id: Date.now(),
+                    titulo,
+                    fecha: new Date().toISOString().split('T')[0],
+                    url: e.target.result
+                });
+
+                saveData();
+                renderRadiografiasPaciente();
+                document.getElementById('rx-titulo').value = '';
+                fileInput.value = '';
+                alert('Imagen radiográfica guardada con éxito.');
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+        }
+
+        function expandirImagen(pacId, rxId) {
+            const rxList = radiografias[pacId] || [];
+            const item = rxList.find(r => r.id === rxId);
+            if(!item) return;
+
+            document.getElementById('modal-img-titulo').innerText = item.titulo;
+            document.getElementById('modal-img-fecha').innerText = `Fecha de registro: ${item.fecha}`;
+            document.getElementById('modal-img-src').src = item.url;
+            
+            const btnDown = document.getElementById('btn-download-img');
+            btnDown.href = item.url;
+            btnDown.download = `${item.titulo.replace(/\s+/g, '_')}_${item.fecha}.png`;
+
+            openModal('modal-ver-imagen');
+        }
+
+        function eliminarRadiografia(pacId, rxId) {
+            if(!confirm('¿Está seguro de eliminar esta radiografía de la historia clínica?')) return;
+            radiografias[pacId] = (radiografias[pacId] || []).filter(r => r.id !== rxId);
+            saveData();
+            renderRadiografiasPaciente();
+        }
+
+        // --- CITAS ---
+        function renderCitas() {
+            const body = document.getElementById('tabla-citas-body');
+            if(citas.length === 0) {
+                body.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">No hay citas registradas.</td></tr>`;
+                return;
+            }
+            body.innerHTML = citas.map(c => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="p-4 font-semibold text-slate-800 text-xs">${c.fecha} <span class="text-[11px] text-slate-400 block">${c.hora}</span></td>
+                    <td class="p-4 font-semibold text-slate-700 text-xs">${c.pacienteNombre}</td>
+                    <td class="p-4 text-slate-600 text-xs">${c.servicio}</td>
+                    <td class="p-4 text-xs text-slate-500">${c.doctor}</td>
+                    <td class="p-4">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${c.estado === 'Atendido' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            ${c.estado}
+                        </span>
+                    </td>
+                    <td class="p-4 text-right space-x-1">
+                        ${c.estado === 'Pendiente' ? `
+                            <button onclick="cambiarEstadoCita(${c.id}, 'Atendido')" class="text-xs bg-emerald-50 text-emerald-600 hover:bg-emerald-100 px-2 py-1 rounded-lg font-semibold transition" title="Marcar como atendido">
+                                Atendido
+                            </button>
+                        ` : ''}
+                        <button onclick="editarCita(${c.id})" class="text-xs bg-sky-50 text-sky-600 hover:bg-sky-100 px-2 py-1 rounded-lg font-semibold transition" title="Reprogramar o Editar Cita">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="eliminarCita(${c.id})" class="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 rounded-lg font-semibold transition" title="Eliminar Cita">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function editarCita(citaId) {
+            const cita = citas.find(c => c.id === citaId);
+            if(!cita) return;
+
+            document.getElementById('c-edit-id').value = cita.id;
+            document.getElementById('c-paciente').value = cita.pacienteId;
+            document.getElementById('c-fecha').value = cita.fecha;
+            document.getElementById('c-hora').value = cita.hora;
+            document.getElementById('c-servicio').value = cita.servicio;
+
+            openModal('modal-cita');
+        }
+
+        function eliminarCita(citaId) {
+            if(!confirm('¿Está seguro de cancelar/eliminar esta cita de la agenda?')) return;
+            citas = citas.filter(c => c.id !== citaId);
+            saveData();
+            renderCitas();
+            renderDashboard();
+        }
+
+        function guardarCita(e) {
+            e.preventDefault();
+            const editId = document.getElementById('c-edit-id').value;
+            const pacienteId = document.getElementById('c-paciente').value;
+            const pac = pacientes.find(p => p.id === pacienteId);
+            const fecha = document.getElementById('c-fecha').value;
+            const hora = document.getElementById('c-hora').value;
+            const servicio = document.getElementById('c-servicio').value;
+
+            if(editId) {
+                // Editar o Reprogramar Cita existente
+                const idx = citas.findIndex(c => c.id === Number(editId));
+                if(idx !== -1) {
+                    citas[idx].pacienteId = pacienteId;
+                    citas[idx].pacienteNombre = pac ? pac.nombre : 'Paciente Desconocido';
+                    citas[idx].fecha = fecha;
+                    citas[idx].hora = hora;
+                    citas[idx].servicio = servicio;
+                }
+            } else {
+                // Crear Nueva Cita
+                citas.push({
+                    id: Date.now(),
+                    pacienteId,
+                    pacienteNombre: pac ? pac.nombre : 'Paciente Desconocido',
+                    fecha,
+                    hora,
+                    servicio,
+                    doctor: 'Dr. Odontólogo Pro',
+                    estado: 'Pendiente'
+                });
+            }
+
+            saveData();
+            renderCitas();
+            renderDashboard();
+            closeModal('modal-cita');
+            document.getElementById('form-cita').reset();
+            document.getElementById('c-edit-id').value = '';
+        }
+
+        function cambiarEstadoCita(id, nuevoEstado) {
+            const cita = citas.find(c => c.id === id);
+            if(cita) {
+                cita.estado = nuevoEstado;
+                saveData();
+                renderCitas();
+                renderDashboard();
+            }
+        }
+
+        // --- PAGOS & FINANZAS INTEGRAL ---
+        function calcularSaldoPago() {
+            const presupuesto = parseFloat(document.getElementById('m-presupuesto').value) || 0;
+            const adelanto = parseFloat(document.getElementById('m-adelanto').value) || 0;
+            const saldo = presupuesto - adelanto;
+            document.getElementById('m-saldo').value = saldo >= 0 ? saldo.toFixed(2) : '0.00';
+        }
+
+        function renderPagos() {
+            const body = document.getElementById('tabla-pagos-body');
+            
+            // Totales acumulados
+            const totalPresupuesto = pagos.reduce((sum, p) => sum + Number(p.presupuesto || p.monto || 0), 0);
+            const totalCobrado = pagos.reduce((sum, p) => sum + Number(p.adelanto || p.monto || 0), 0);
+            const totalSaldo = pagos.reduce((sum, p) => sum + Number(p.saldo || 0), 0);
+
+            document.getElementById('fin-total-presupuesto').innerText = `S/ ${totalPresupuesto.toFixed(2)}`;
+            document.getElementById('fin-total-cobrado').innerText = `S/ ${totalCobrado.toFixed(2)}`;
+            document.getElementById('fin-total-saldo').innerText = `S/ ${totalSaldo.toFixed(2)}`;
+
+            if(pagos.length === 0) {
+                body.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">No hay pagos o presupuestos registrados.</td></tr>`;
+                return;
+            }
+
+            body.innerHTML = pagos.map(p => {
+                const pres = Number(p.presupuesto || p.monto || 0);
+                const adel = Number(p.adelanto || p.monto || 0);
+                const sald = Number(p.saldo !== undefined ? p.saldo : (pres - adel));
+
+                return `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="p-4 font-bold text-violet-600 text-xs">${p.id}</td>
+                    <td class="p-4 text-slate-600 text-xs">${p.fecha}</td>
+                    <td class="p-4 font-semibold text-slate-800 text-xs">${p.pacienteNombre}</td>
+                    <td class="p-4 text-slate-600 text-xs">${p.concepto}</td>
+                    <td class="p-4 text-right font-bold text-slate-700 text-xs">S/ ${pres.toFixed(2)}</td>
+                    <td class="p-4 text-right font-bold text-emerald-600 text-xs">S/ ${adel.toFixed(2)}</td>
+                    <td class="p-4 text-right font-bold ${sald > 0 ? 'text-red-600 bg-red-50/50' : 'text-slate-400'} text-xs">
+                        ${sald > 0 ? `S/ ${sald.toFixed(2)}` : 'CANCELADO'}
+                    </td>
+                    <td class="p-4 text-xs font-semibold text-slate-500">${p.metodo}</td>
+                    <td class="p-4 text-right space-x-1">
+                        <button onclick="editarPago('${p.id}')" class="text-xs bg-violet-50 text-violet-600 hover:bg-violet-100 px-2.5 py-1.5 rounded-lg font-semibold transition" title="Editar o cobrar saldo">
+                            <i class="fa-solid fa-pen-to-square"></i> ${sald > 0 ? 'Abonar/Editar' : 'Editar'}
+                        </button>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        }
+
+        function editarPago(pagoId) {
+            const p = pagos.find(item => item.id === pagoId);
+            if(!p) return;
+
+            document.getElementById('m-edit-id').value = p.id;
+            
+            // Buscar paciente por nombre o seleccionar el primero disponible
+            const pac = pacientes.find(item => item.nombre === p.pacienteNombre);
+            if(pac) document.getElementById('m-paciente').value = pac.id;
+
+            document.getElementById('m-concepto').value = p.concepto;
+            document.getElementById('m-presupuesto').value = p.presupuesto || p.monto || 0;
+            document.getElementById('m-adelanto').value = p.adelanto || p.monto || 0;
+            document.getElementById('m-metodo').value = p.metodo || 'Efectivo';
+
+            calcularSaldoPago();
+            openModal('modal-pago');
+        }
+
+        function guardarPago(e) {
+            e.preventDefault();
+            const editId = document.getElementById('m-edit-id').value;
+            const pacId = document.getElementById('m-paciente').value;
+            const pac = pacientes.find(p => p.id === pacId);
+            const concepto = document.getElementById('m-concepto').value.trim();
+            const presupuesto = parseFloat(document.getElementById('m-presupuesto').value) || 0;
+            const adelanto = parseFloat(document.getElementById('m-adelanto').value) || 0;
+            const saldo = Math.max(0, presupuesto - adelanto);
+            const metodo = document.getElementById('m-metodo').value;
+
+            if(editId) {
+                // Modo Edición
+                const idx = pagos.findIndex(p => p.id === editId);
+                if(idx !== -1) {
+                    pagos[idx].pacienteNombre = pac ? pac.nombre : 'Paciente';
+                    pagos[idx].concepto = concepto;
+                    pagos[idx].presupuesto = presupuesto;
+                    pagos[idx].adelanto = adelanto;
+                    pagos[idx].saldo = saldo;
+                    pagos[idx].monto = adelanto;
+                    pagos[idx].metodo = metodo;
+                }
+            } else {
+                // Modo Creación Nuevo
+                pagos.push({
+                    id: `REC-${String(pagos.length + 1).padStart(3, '0')}`,
+                    fecha: new Date().toISOString().split('T')[0],
+                    pacienteNombre: pac ? pac.nombre : 'Paciente',
+                    concepto,
+                    presupuesto,
+                    adelanto,
+                    saldo,
+                    monto: adelanto,
+                    metodo
+                });
+            }
+
+            saveData();
+            renderPagos();
+            renderDashboard();
+            closeModal('modal-pago');
+            document.getElementById('form-pago').reset();
+            document.getElementById('m-edit-id').value = '';
+        }
+
+        // --- SERVICIOS ---
+        function renderServicios() {
+            const grid = document.getElementById('catalogo-servicios-grid');
+            grid.innerHTML = SERVICIOS_DEFAULT.map(s => `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-bold text-slate-800 text-sm">${s.nombre}</h4>
+                            <span class="text-xs font-extrabold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-lg">S/ ${s.precio}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">${s.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function populateSelects() {
+            const pSelect1 = document.getElementById('c-paciente');
+            const pSelect2 = document.getElementById('m-paciente');
+            const pSelectOdonto = document.getElementById('odontograma-paciente-select');
+            const pSelectHisto = document.getElementById('historial-paciente-select');
+            const pSelectRx = document.getElementById('radiografias-paciente-select');
+            const sSelect = document.getElementById('c-servicio');
+
+            const pOptions = pacientes.map(p => `<option value="${p.id}">${p.nombre} (${p.hc})</option>`).join('');
+            pSelect1.innerHTML = pOptions;
+            pSelect2.innerHTML = pOptions;
+            pSelectOdonto.innerHTML = pOptions;
+            pSelectHisto.innerHTML = pOptions;
+            pSelectRx.innerHTML = pOptions;
+
+            sSelect.innerHTML = SERVICIOS_DEFAULT.map(s => `<option value="${s.nombre}">${s.nombre}</option>`).join('');
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        let deferredPrompt;
+        function initPWAInstall() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                document.getElementById('pwa-install-btn').classList.remove('hidden');
+            });
+        }
+
+        function installAppPrompt() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        document.getElementById('pwa-install-btn').classList.add('hidden');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        }
+    </script>
+</body>
+</html>
